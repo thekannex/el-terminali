@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { Session } from '../www/js/session.js';
 
@@ -112,4 +112,30 @@ test('alarm or soft reset clears pending replies so jog does not stay locked', a
     conn.emitStatus('Idle');
     assert.equal(s.settled(), true);
   } finally { s.close(); }
+});
+
+test('half-open connection: no status for 5 s → close and reconnect', async () => {
+  mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  const conns = [];
+  const s = new Session({ id: 'm', name: 'P', lastIp: '1.2.3.4' }, {
+    connectionFactory: () => { const c = new FakeConn(); conns.push(c); return c; },
+  });
+  try {
+    await s.open();
+    conns[0].emitStatus('Idle');
+    conns[0].age = 3000;
+    mock.timers.tick(500);
+    assert.equal(conns[0].connected, true, '3 sn: henüz bekle');
+    conns[0].age = 5500;
+    mock.timers.tick(500);
+    assert.equal(conns[0].connected, false, 'eski bağlantı kapatıldı');
+    assert.equal(s.connected, false);
+    mock.timers.tick(2000);
+    await new Promise((r) => setImmediate(r));
+    assert.equal(conns.length, 2, 'yeniden bağlanıldı');
+    assert.equal(s.connected, true);
+  } finally {
+    s.close();
+    mock.timers.reset();
+  }
 });

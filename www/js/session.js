@@ -6,6 +6,7 @@ import { MacroRunner } from './macros/macros.js';
 import { allowedActions, stopCommands } from './safety.js';
 
 export const STALE_MS = 1500; // bu süre durum gelmezse makine "cevap vermiyor" sayılır
+export const RECONNECT_MS = 5000; // bu süre durum gelmezse bağlantı yarı açık sayılır, yeniden kurulur
 const RESUME = 0x7e; // '~'
 
 export class Session extends EventTarget {
@@ -18,7 +19,7 @@ export class Session extends EventTarget {
     this.connecting = false;
     this.error = null;
     this._retry = null;
-    this._staleTimer = setInterval(() => this._emit(), 500);
+    this._staleTimer = setInterval(() => this._checkStale(), 500);
     // Satır sırası sayaçları: "makine yerleşti mi?" kararı için
     this._seq = 0;
     this._pending = 0;
@@ -56,6 +57,19 @@ export class Session extends EventTarget {
   }
 
   _emit() { this.dispatchEvent(new Event('change')); }
+
+  // Wi-Fi kısa süre koptuğunda soket "açık" görünüp hiç veri getirmeyebilir;
+  // uzun süre durum gelmezse bağlantıyı kapatıp yeniden kur.
+  _checkStale() {
+    if (this.connected && this.conn.statusAge() > RECONNECT_MS) {
+      const c = this.conn;
+      this.conn = null;
+      c.close();
+      this._lost();
+      return;
+    }
+    this._emit();
+  }
 
   async open() {
     if (this.closed || this.connecting) return;
