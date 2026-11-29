@@ -42,6 +42,12 @@ const app = {
   get version() { return app.updater.version; },
   get update() { return app.updater.update; },
   checkUpdates() { return app.updater.check(); },
+  // Sonuç geldiğinde açık sayfa şeridi güncellesin diye 'el-update' olayı yayılır
+  recheckUpdates(force = false) {
+    const p = force ? app.updater.force() : app.updater.recheck();
+    p.then(() => window.dispatchEvent(new Event('el-update')));
+    return p;
+  },
 
   openMachine(machine) {
     app.session?.close();
@@ -121,6 +127,8 @@ app.bindStop(stopEl);
 attachSafetyStops(document, window, () => app.session?.safetyStop());
 
 window.addEventListener('popstate', render);
+// Android uygulamayı kapatmadan arka plana alır; ön plana dönünce de güncellemeye bak
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') app.recheckUpdates(); });
 if (currentScreen() === 'machines' && location.hash && location.hash !== '#/machines') history.replaceState(null, '', '#/machines');
 window.__app = app; // tarayıcıda hata ayıklama için
 render();

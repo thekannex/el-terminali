@@ -86,3 +86,19 @@ test('checkForUpdate: same version, offline, bad json, unknown current', async (
   assert.deepEqual(await checkForUpdate({ currentVersion: '1.0.0', fetchText: async () => '<html>' }), { ok: false, available: false });
   assert.deepEqual(await checkForUpdate({ currentVersion: null, fetchText: async () => JSON.stringify(RELEASE) }), { ok: false, available: false });
 });
+
+test('UpdateChecker.recheck: again after 10 minutes, not before; force always', async () => {
+  let fetches = 0, t = 0;
+  const c = new UpdateChecker({ getVersion: async () => '1.1.0', fetchText: async () => { fetches++; return REL('1.1.1'); }, store: memStore(), now: () => t });
+  await c.check();
+  assert.equal(fetches, 1);
+  t = 5 * 60 * 1000;
+  await c.recheck();
+  assert.equal(fetches, 1, '5 dk: tekrar sorulmaz');
+  t = 11 * 60 * 1000;
+  await c.recheck();
+  assert.equal(fetches, 2, '10 dk geçti: tekrar sorulur');
+  await c.force();
+  assert.equal(fetches, 3, 'elle denetleme her zaman sorar');
+  assert.equal(c.update.version, '1.1.1');
+});

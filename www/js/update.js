@@ -30,17 +30,34 @@ export function parseLatestRelease(json) {
   };
 }
 
-// Uygulama her açıldığında bir kez denetler (internet yoksa son bilinen sürümü hatırlar).
+// Uygulama açılınca bir kez, arka plandan dönünce en fazla 10 dakikada bir, elle istenince her zaman
+// denetler (internet yoksa son bilinen sürümü hatırlar).
+export const RECHECK_MS = 10 * 60 * 1000;
+
 export class UpdateChecker {
-  constructor({ getVersion, fetchText, store }) {
-    Object.assign(this, { getVersion, fetchText, store });
+  constructor({ getVersion, fetchText, store, now = () => Date.now() }) {
+    Object.assign(this, { getVersion, fetchText, store, now });
     this.version = null;
     this.update = null; // { version, apkUrl, notes } — kurulu sürümden yeniyse
     this._run = null;
+    this._lastAt = -Infinity;
   }
 
   check() {
-    this._run ??= this._check();
+    if (!this._run) this.force();
+    return this._run;
+  }
+
+  // Arka plandan dönüşte: son denetimden bu yana RECHECK_MS geçtiyse yeniden sor
+  recheck() {
+    if (!this._run || this.now() - this._lastAt >= RECHECK_MS) return this.force();
+    return this._run;
+  }
+
+  // Elle denetleme: her zaman sor
+  force() {
+    this._lastAt = this.now();
+    this._run = this._check();
     return this._run;
   }
 

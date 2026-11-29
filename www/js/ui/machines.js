@@ -17,7 +17,7 @@ export function renderMachines(root, app) {
 
   const list = h('div', { class: 'list' });
   const updateBar = h('div', { class: 'update-bar', hidden: true });
-  const versionEl = h('p', { class: 'muted small center' });
+  const versionEl = h('p', { class: 'muted small center version', role: 'button', 'aria-label': 'Güncellemeyi denetle', onclick: manualCheck });
   const infoEl = h('div', { class: 'scan-text' });
   const scanFill = h('i');
   const scanCard = h('div', { class: 'card scan-card' }, infoEl, h('div', { class: 'feedbar' }, h('div', { class: 'b' }, scanFill)));
@@ -185,7 +185,7 @@ export function renderMachines(root, app) {
   }
 
   function drawUpdate() {
-    versionEl.textContent = app.version ? `El Terminali v${app.version}` : '';
+    versionEl.textContent = app.version ? `El Terminali v${app.version} · denetlemek için dokun` : '';
     const u = app.update;
     updateBar.hidden = !u;
     if (!u) return;
@@ -225,7 +225,20 @@ export function renderMachines(root, app) {
 
   draw();
   scan();
+  async function manualCheck() {
+    if (!app.version) { toast('Güncelleme yalnızca Android uygulamasında denetlenir'); return; }
+    app.fb.press();
+    toast('Güncelleme denetleniyor…');
+    const r = await app.recheckUpdates(true);
+    if (!alive) return;
+    if (!r.ok) toast('Denetlenemedi: telefonun internet bağlantısı var mı?', 'err');
+    else if (r.available) toast(`Yeni sürüm v${r.latest.version} var`, 'ok');
+    else toast(`Güncel (v${app.version})`, 'ok');
+  }
+
+  const onUpdate = () => { if (alive) drawUpdate(); };
+  window.addEventListener('el-update', onUpdate);
   drawUpdate();
-  app.checkUpdates().then(() => { if (alive) drawUpdate(); });
-  return () => { alive = false; };
+  app.checkUpdates().then(onUpdate);
+  return () => { alive = false; window.removeEventListener('el-update', onUpdate); };
 }
