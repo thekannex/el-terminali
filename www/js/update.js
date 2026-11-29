@@ -1,0 +1,50 @@
+// GitHub Releases üzerinden güncelleme denetimi (DOM'suz, test edilebilir).
+export const LATEST_URL = 'https://api.github.com/repos/thekannex/el-terminali/releases/latest';
+const DAY_MS = 24 * 3600 * 1000;
+
+function parts(v) {
+  const m = String(v ?? '').trim().replace(/^v/i, '').match(/^\d+(\.\d+)*$/);
+  return m ? m[0].split('.').map(Number) : null;
+}
+
+// a > b → 1, eşit → 0, a < b → -1. Okunamayan sürüm en küçük sayılır.
+export function compareVersions(a, b) {
+  const pa = parts(a), pb = parts(b);
+  if (!pa || !pb) return pa ? 1 : pb ? -1 : 0;
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+// GitHub API'nin "latest release" cevabından sürüm ve APK bağlantısı
+export function parseLatestRelease(json) {
+  if (!json || typeof json.tag_name !== 'string' || !Array.isArray(json.assets)) return null;
+  const apk = json.assets.find((a) => /\.apk$/i.test(a?.name ?? '') && a.browser_download_url);
+  if (!apk || !parts(json.tag_name)) return null;
+  return {
+    version: json.tag_name.replace(/^v/i, ''),
+    apkUrl: apk.browser_download_url,
+    notes: json.body ?? '',
+    size: apk.size ?? null,
+  };
+}
+
+// Günde en fazla bir kez otomatik denetim
+export function shouldCheck(lastCheckMs, nowMs = Date.now(), intervalMs = DAY_MS) {
+  if (lastCheckMs == null || nowMs < lastCheckMs) return true;
+  return nowMs - lastCheckMs >= intervalMs;
+}
+
+// → { ok, available, latest? }  ok=false: internet yok / cevap okunamadı
+export async function checkForUpdate({ currentVersion, fetchText }) {
+  if (!currentVersion) return { ok: false, available: false };
+  const text = await fetchText(LATEST_URL);
+  if (!text) return { ok: false, available: false };
+  let json;
+  try { json = JSON.parse(text); } catch { return { ok: false, available: false }; }
+  const latest = parseLatestRelease(json);
+  if (!latest) return { ok: false, available: false };
+  return { ok: true, available: compareVersions(latest.version, currentVersion) > 0, latest };
+}

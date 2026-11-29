@@ -1,0 +1,52 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+// Android köprüsü yalnızca Capacitor.Plugins.<Ad> vekillerini tanımlar; registerPlugin yoktur.
+test('native.js uses Capacitor.Plugins proxies (no registerPlugin on Android bridge)', async () => {
+  const calls = [];
+  globalThis.Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: {
+      LocalNet: {
+        getWifiInfo: async () => ({ ip: '192.168.1.5', prefix: 24 }),
+        setKeepAwake: async (o) => { calls.push(o); },
+      },
+    },
+  };
+  try {
+    const native = await import('../www/js/native.js?t=' + Date.now());
+    assert.equal(native.isNative, true);
+    assert.equal(await native.getLocalIp(), '192.168.1.5');
+    await native.setKeepAwake(true);
+    assert.deepEqual(calls, [{ on: true }]);
+  } finally {
+    delete globalThis.Capacitor;
+  }
+});
+
+test('native.js updater: version and install via Capacitor.Plugins.Updater', async () => {
+  const calls = [];
+  globalThis.Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: {
+      Updater: {
+        getAppVersion: async () => ({ version: '1.0.0' }),
+        downloadAndInstall: async (o) => { calls.push(o); },
+      },
+    },
+  };
+  try {
+    const native = await import('../www/js/native.js?u=' + Date.now());
+    assert.equal(await native.getAppVersion(), '1.0.0');
+    await native.installUpdate('https://example/a.apk');
+    assert.deepEqual(calls, [{ url: 'https://example/a.apk' }]);
+  } finally {
+    delete globalThis.Capacitor;
+  }
+});
+
+test('native.js updater in browser: no version, install throws', async () => {
+  const native = await import('../www/js/native.js?b=' + Date.now());
+  assert.equal(await native.getAppVersion(), null);
+  await assert.rejects(native.installUpdate('https://x/a.apk'), /yalnızca Android/);
+});

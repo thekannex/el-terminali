@@ -1,0 +1,20 @@
+{
+  "name": "el-terminali",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "FluidNC makineleri için Android el terminali (jog + makro)",
+  "scripts": {
+    "test": "node --test \"tests/**/*.test.mjs\"",
+    "fake": "node tools/fake-fluidnc.cjs",
+    "serve": "node tools/serve.cjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "6.2.4",
+    "@capacitor/core": "6.2.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "6.2.4",
+    "ws": "8.23.1"
+  }
+}

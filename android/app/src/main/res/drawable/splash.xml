@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Açılış ekranı: koyu arka plan, ortada jog simgesi -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/el_bg" />
+    <item android:drawable="@drawable/ic_el_jog" android:gravity="center" android:width="144dp" android:height="144dp" />
+</layer-list>
