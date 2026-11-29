@@ -5,6 +5,9 @@ import android.net.ConnectivityManager;
 import android.net.LinkAddress;
 import android.net.LinkProperties;
 import android.net.Network;
+import android.os.Build;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.view.WindowManager;
 
 import com.getcapacitor.JSObject;
@@ -54,5 +57,22 @@ public class LocalNetPlugin extends Plugin {
             else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             call.resolve();
         });
+    }
+
+    // Kısa titreşim (tuş geri bildirimi). Titreşim motoru yoksa sessizce geçer.
+    @PluginMethod
+    public void vibrate(PluginCall call) {
+        int ms = Math.max(1, Math.min(1000, call.getInt("ms", 20)));
+        try {
+            Vibrator v = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+            if (v != null && v.hasVibrator()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+                } else {
+                    v.vibrate(ms);
+                }
+            }
+        } catch (Exception ignored) { }
+        call.resolve();
     }
 }

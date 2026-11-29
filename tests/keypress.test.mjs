@@ -53,3 +53,18 @@ test('down refused when jog not allowed', () => {
   mock.timers.tick(1000);
   assert.deepEqual(ev, []);
 });
+
+test('immediate mode (SÜREKLİ): hold starts on press, release ends, no tap', () => {
+  let immediate = true;
+  const ev = [];
+  const k = new JogKeyPress({
+    holdMs: 300, isImmediate: () => immediate, canJog: () => true,
+    onTap: () => ev.push('tap'), onHoldStart: () => { ev.push('start'); return true; }, onHoldEnd: () => ev.push('end'),
+  });
+  k.down(1);
+  assert.deepEqual(ev, ['start'], 'basar basmaz başlar');
+  k.up(1, true);
+  assert.deepEqual(ev, ['start', 'end']);
+  mock.timers.tick(1000);
+  assert.deepEqual(ev, ['start', 'end']);
+});

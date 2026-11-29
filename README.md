@@ -121,3 +121,17 @@ girmez. **Bu iki dosyayı yedekleyin.** Kaybolursa yeni sürümler eskisinin
 | `android/` | Capacitor 6 Android kabuğu (`LocalNetPlugin.java`: Wi‑Fi adresi, ekranı açık tutma) |
 | `tools/` | Sahte FluidNC, geliştirme sunucusu, APK betiği |
 | `tests/` | `node --test` testleri |
+
+## Tasarım
+
+Arayüzün görselleri ChatGPT'ye çizdirildi (istemler ve özgün görseller
+`docs/tasarim/` içinde). Uygulamadaki parçalar bu görsellerden üretilir:
+
+```powershell
+node tools/slice-sprites.cjs docs/tasarim/el-terminali-parca-1-tuslar.png www/img <adlar>
+node tools/derive-sprites.cjs        # panel çerçevesi, daire, ray, acil stop kutusu, mantar
+node tools/make-icons.cjs docs/tasarim/el-terminali-uygulama-simgesi.png   # Android simgeleri
+```
+
+Parça sayfaları düz `#FF00FF` zeminle çizdirilir; araç zemini kenardan başlayarak
+temizler. Yazı tipi Jersey 15 (OFL), uygulamanın içinde.

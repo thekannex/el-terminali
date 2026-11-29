@@ -15,7 +15,7 @@ export function parseStatus(line) {
   if (!t.startsWith('<') || !t.endsWith('>')) return null;
   const parts = t.slice(1, -1).split('|');
   const [state, subState = null] = parts[0].split(':');
-  const out = { state, subState, mpos: null, wpos: null, wco: null, feed: null };
+  const out = { state, subState, mpos: null, wpos: null, wco: null, feed: null, pins: '' };
   for (const p of parts.slice(1)) {
     const i = p.indexOf(':');
     if (i < 0) continue;
@@ -25,6 +25,7 @@ export function parseStatus(line) {
     else if (key === 'WPos') out.wpos = parseVec(val);
     else if (key === 'WCO') out.wco = parseVec(val);
     else if (key === 'FS' || key === 'F') out.feed = Number(val.split(',')[0]);
+    else if (key === 'Pn') out.pins = val;
   }
   return out;
 }
@@ -42,7 +43,7 @@ export class StatusTracker {
     let { mpos, wpos } = parsed;
     if (mpos && !wpos) wpos = mpos.map((v, i) => round(v - this.wco[i]));
     else if (wpos && !mpos) mpos = wpos.map((v, i) => round(v + this.wco[i]));
-    this.last = { state: parsed.state, subState: parsed.subState, mpos, wpos, feed: parsed.feed };
+    this.last = { state: parsed.state, subState: parsed.subState, mpos, wpos, feed: parsed.feed, pins: parsed.pins ?? '' };
     return this.last;
   }
 }
@@ -73,4 +74,10 @@ export function classifyLine(line) {
   const status = parseStatus(t);
   if (status) return { type: 'status', status };
   return { type: 'other', text: t };
+}
+
+// Pn alanı: tetikli pinler (X/Y/Z sınır anahtarı, P prob). FluidNC eksen yönünü ayırmaz.
+export function pinFlags(pins) {
+  const s = String(pins ?? '');
+  return { X: s.includes('X'), Y: s.includes('Y'), Z: s.includes('Z'), P: s.includes('P') };
 }

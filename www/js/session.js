@@ -6,6 +6,7 @@ import { MacroRunner } from './macros/macros.js';
 import { allowedActions, stopCommands } from './safety.js';
 
 export const STALE_MS = 1500; // bu süre durum gelmezse makine "cevap vermiyor" sayılır
+export const LOG_MAX = 100;
 export const RECONNECT_MS = 5000; // bu süre durum gelmezse bağlantı yarı açık sayılır, yeniden kurulur
 const RESUME = 0x7e; // '~'
 
@@ -25,6 +26,7 @@ export class Session extends EventTarget {
     this._pending = 0;
     this._lastReplySeq = 0;
     this._lastStatusSeq = 0;
+    this.log = []; // { time, kind: sent|ok|error|alarm|msg|info, text }
 
     const send = (l) => this.sendLine(l);
     const rt = (c) => this.conn?.sendRealtime(c);
@@ -58,6 +60,13 @@ export class Session extends EventTarget {
 
   _emit() { this.dispatchEvent(new Event('change')); }
 
+  // Kayıt akışı (durum raporları hariç), en fazla LOG_MAX satır
+  addLog(kind, text) {
+    this.log.push({ time: Date.now(), kind, text });
+    if (this.log.length > LOG_MAX) this.log.splice(0, this.log.length - LOG_MAX);
+    this.dispatchEvent(new Event('log'));
+  }
+
   // Wi-Fi kısa süre koptuğunda soket "açık" görünüp hiç veri getirmeyebilir;
   // uzun süre durum gelmezse bağlantıyı kapatıp yeniden kur.
   _checkStale() {
@@ -86,6 +95,11 @@ export class Session extends EventTarget {
         if (this._pending > 0) this._pending--;
       }
       if (c.type === 'alarm') this._pending = 0; // alarmda FluidNC bekleyen satırları atar
+      if (c.type === 'ok') this.addLog('ok', 'ok');
+      else if (c.type === 'error') this.addLog('error', 'error:' + c.code);
+      else if (c.type === 'alarm') this.addLog('alarm', 'ALARM:' + c.code);
+      else if (c.type === 'msg') this.addLog('msg', c.text);
+      else if (c.type === 'other' && c.text) this.addLog('info', c.text);
       this.stepJogger.onLine(c);
       this.macroRunner.onLine(c);
       if (c.type === 'alarm' || c.type === 'msg') this.dispatchEvent(new CustomEvent('message', { detail: c }));
@@ -129,6 +143,7 @@ export class Session extends EventTarget {
     if (!this.live) return false;
     const ok = this.conn.sendLine(line);
     if (ok) {
+      this.addLog('sent', line);
       this._pending++;
       this._lastReplySeq = ++this._seq; // gönderim anı: bundan önceki durum raporları eski sayılır
     }

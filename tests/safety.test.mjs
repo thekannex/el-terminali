@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import { allowedActions, attachSafetyStops, stopCommands } from '../www/js/safety.js';
 
 const T = true, F = false;
-const row = (jog, macro, home, unlock, zero) => ({ jog, macro, home, unlock, zero, resume: false });
+const row = (jog, macro, home, unlock, zero) => ({ jog, macro, home, unlock, zero, resume: false, pause: false });
 
 test('allowedActions table', () => {
   assert.deepEqual(allowedActions('Idle', true), row(T, T, T, T, T));
-  assert.deepEqual(allowedActions('Jog', true), row(T, F, F, F, F));
+  assert.deepEqual(allowedActions('Jog', true), { ...row(T, F, F, F, F), pause: true });
   assert.deepEqual(allowedActions('Alarm', true), row(F, F, T, T, F));
   assert.deepEqual(allowedActions('Hold', true), { ...row(F, F, F, F, F), resume: true });
-  for (const s of ['Run', 'Home', 'Door', 'Check', null]) {
+  assert.deepEqual(allowedActions('Run', true), { ...row(F, F, F, F, F), pause: true });
+  for (const s of ['Home', 'Door', 'Check', null]) {
     assert.deepEqual(allowedActions(s, true), row(F, F, F, F, F), s);
   }
   for (const s of ['Idle', 'Jog', 'Alarm']) {
@@ -50,4 +51,11 @@ test('stopCommands: feed hold only while a program runs', () => {
   assert.deepEqual(stopCommands('Idle'), [0x85]);
   assert.deepEqual(stopCommands('Hold'), [0x85]);
   assert.deepEqual(stopCommands(null), [0x85]);
+});
+
+test('pause (feed hold) only while running or jogging', () => {
+  assert.equal(allowedActions('Run', true).pause, true);
+  assert.equal(allowedActions('Jog', true).pause, true);
+  assert.equal(allowedActions('Idle', true).pause, false);
+  assert.equal(allowedActions('Run', false).pause, false);
 });

@@ -160,3 +160,12 @@ function describeContinuous() {
     assert.equal(lines.length, 2);
   });
 }
+
+test('effectiveFeed applies jog percent, clamped to 10–100 %', async () => {
+  const { effectiveFeed } = await import('../www/js/jog/jog.js');
+  assert.equal(effectiveFeed(3000, 100), 3000);
+  assert.equal(effectiveFeed(3000, 50), 1500);
+  assert.equal(effectiveFeed(3000, 5), 300);
+  assert.equal(effectiveFeed(3000, 150), 3000);
+  assert.equal(effectiveFeed(600, undefined), 600);
+});

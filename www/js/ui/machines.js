@@ -6,6 +6,7 @@ import { httpGet } from '../net/http.js';
 import { parseEsp800 } from '../fluidnc/parse.js';
 import { matchFound } from '../store.js';
 import { getLocalIp, installUpdate } from '../native.js';
+import { ICON } from './common.js';
 
 export function renderMachines(root, app) {
   const { store } = app;
@@ -17,25 +18,29 @@ export function renderMachines(root, app) {
   const list = h('div', { class: 'list' });
   const updateBar = h('div', { class: 'update-bar', hidden: true });
   const versionEl = h('p', { class: 'muted small center' });
-  const infoEl = h('p', { class: 'muted small' });
-  const refreshBtn = h('button', { class: 'icon-btn', 'aria-label': 'Yeniden tara', onclick: () => scan() }, '↻');
+  const infoEl = h('div', { class: 'scan-text' });
+  const scanFill = h('i');
+  const scanCard = h('div', { class: 'card scan-card' }, infoEl, h('div', { class: 'feedbar' }, h('div', { class: 'b' }, scanFill)));
+  let probed = 0, total = 254;
+  const refreshBtn = h('button', { class: 'icon-btn', 'aria-label': 'Yeniden tara', onclick: () => { app.fb.press(); scan(); } }, ICON.refresh());
 
   root.append(
-    h('header', { class: 'bar' },
-      h('h1', {}, 'Makineler'),
+    h('header', { class: 'bar two' },
+      h('div', { class: 'plate' }, h('span', {}, 'MAKİNELER')),
       h('div', { class: 'bar-actions' },
         refreshBtn,
-        h('button', { class: 'icon-btn', 'aria-label': 'Ayarlar', onclick: openSettings }, '⚙'))),
+        h('button', { class: 'icon-btn', 'aria-label': 'Ayarlar', onclick: () => { app.fb.press(); openSettings(); } }, ICON.gear()))),
     updateBar,
     h('main', { class: 'scroll' },
-      infoEl,
+      scanCard,
       list,
-      h('button', { class: 'btn wide', onclick: addByAddress }, '+ Adresle ekle'),
+      h('button', { class: 'btn wide big', onclick: () => { app.fb.press(); addByAddress(); } }, '+ ADRESLE EKLE'),
       versionEl),
   );
 
   function draw() {
     infoEl.textContent = info;
+    scanFill.style.width = (scanning ? Math.round((probed / total) * 100) : (found.length || info ? 100 : 0)) + '%';
     refreshBtn.disabled = scanning;
     refreshBtn.classList.toggle('spin', scanning);
     const machines = store.listMachines();
@@ -48,9 +53,9 @@ export function renderMachines(root, app) {
       const online = onlineIds.has(m.id);
       const row = h('button', { class: 'row' + (online ? ' online' : '') },
         h('div', {},
-          h('div', { class: 'row-title' }, m.name),
-          h('div', { class: 'muted small' }, `${ip ?? m.lastIp}${(m.port && m.port !== 80) ? ':' + m.port : ''}`)),
-        h('span', { class: 'pill ' + (online ? 'ok' : '') }, online ? 'Çevrimiçi' : (scanning ? '…' : 'Bulunamadı')));
+          h('div', { class: 'row-title' }, m.name.toUpperCase()),
+          h('div', { class: 'row-ip' }, `${ip ?? m.lastIp}${(m.port && m.port !== 80) ? ':' + m.port : ''}`)),
+        h('span', { class: 'pill ' + (online ? 'ok' : 'off') }, h('i'), online ? 'ÇEVRİMİÇİ' : (scanning ? 'ARANIYOR' : 'BULUNAMADI')));
       pressable(row, {
         onTap: async () => {
           if (ip && ip !== m.lastIp) m = store.saveMachine({ ...m, lastIp: ip });
@@ -71,8 +76,8 @@ export function renderMachines(root, app) {
       const row = h('button', { class: 'row new', onclick: () => (amb ? resolveAmbiguous(f) : addFound(f)) },
         h('div', {},
           h('div', { class: 'row-title' }, f.hostname || 'FluidNC'),
-          h('div', { class: 'muted small' }, `${f.ip} · ${f.version ?? ''}`)),
-        h('span', { class: 'pill warn' }, amb ? 'Hangisi?' : 'Yeni'));
+          h('div', { class: 'row-ip' }, `${f.ip}`, h('span', { class: 'muted small' }, ` · ${f.version ?? ''}`))),
+        h('span', { class: 'pill warn' }, h('i'), amb ? 'HANGİSİ?' : 'YENİ'));
       list.append(row);
     }
 
@@ -95,10 +100,18 @@ export function renderMachines(root, app) {
     const prefix = hosts[0].replace(/\.1$/, '');
     scanning = true;
     found = [];
+    probed = 0;
+    total = hosts.length;
     info = `${prefix}.x taranıyor…`;
     draw();
     await scanNetwork(hosts, {
       port: Number(settings.scanPort) || 80,
+      probe: async (url, t) => {
+        const r = await httpGet(url, t);
+        probed++;
+        if (alive && probed % 16 === 0) draw();
+        return r;
+      },
       onFound: (f) => {
         if (!alive) return;
         found.push(f);

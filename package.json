@@ -1,6 +1,6 @@
 {
   "name": "el-terminali",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "FluidNC makineleri için Android el terminali (jog + makro)",
@@ -15,6 +15,8 @@
   },
   "devDependencies": {
     "@capacitor/cli": "6.2.4",
+    "@fontsource/jersey-15": "5.3.0",
+    "pngjs": "7.0.0",
     "ws": "8.23.1"
   }
 }

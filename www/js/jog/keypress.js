@@ -2,8 +2,8 @@
 // Tek parmak izlenir: tuş basılıyken gelen ikinci parmak yok sayılır, böylece
 // sahipsiz kalıp hiç durmayan bir sürekli jog oluşamaz.
 export class JogKeyPress {
-  constructor({ holdMs = 300, canJog, onTap, onHoldStart, onHoldEnd }) {
-    Object.assign(this, { holdMs, canJog, onTap, onHoldStart, onHoldEnd });
+  constructor({ holdMs = 300, isImmediate = () => false, canJog, onTap, onHoldStart, onHoldEnd }) {
+    Object.assign(this, { holdMs, isImmediate, canJog, onTap, onHoldStart, onHoldEnd });
     this.pointerId = null;
     this.timer = null;
     this.holding = false;
@@ -15,6 +15,11 @@ export class JogKeyPress {
   down(pointerId) {
     if (this.pressed || !this.canJog()) return false;
     this.pointerId = pointerId;
+    // SÜREKLİ kipte beklemeden sürekli jog başlar
+    if (this.isImmediate()) {
+      this.holding = this.onHoldStart() === true;
+      return true;
+    }
     this.timer = setTimeout(() => {
       this.timer = null;
       if (!this.pressed || !this.canJog()) return;

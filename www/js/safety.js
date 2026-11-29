@@ -1,11 +1,12 @@
 // Hangi durumda hangi tuş çalışır. DUR her zaman çalışır, bu tabloda yoktur.
-const NONE = { jog: false, macro: false, home: false, unlock: false, zero: false, resume: false };
+const NONE = { jog: false, macro: false, home: false, unlock: false, zero: false, resume: false, pause: false };
 
 export function allowedActions(state, connected) {
   if (!connected) return { ...NONE };
   switch (state) {
     case 'Idle': return { ...NONE, jog: true, macro: true, home: true, unlock: true, zero: true };
-    case 'Jog': return { ...NONE, jog: true };
+    case 'Jog': return { ...NONE, jog: true, pause: true };
+    case 'Run': return { ...NONE, pause: true };
     case 'Alarm': return { ...NONE, home: true, unlock: true };
     case 'Hold': return { ...NONE, resume: true };
     default: return { ...NONE }; // Run, Hold, Home, Door, Check, bilinmiyor

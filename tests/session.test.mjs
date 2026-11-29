@@ -139,3 +139,42 @@ test('half-open connection: no status for 5 s → close and reconnect', async ()
     mock.timers.reset();
   }
 });
+
+test('session log keeps sent commands and replies, not status reports', async () => {
+  const { s, conn } = await open();
+  try {
+    const t0 = s.log.length;
+    s.sendLine('$J=G91 G21 X1.000 F3000');
+    conn.emitLine({ type: 'ok' });
+    conn.emitStatus('Idle');
+    conn.emitLine({ type: 'alarm', code: 1 });
+    conn.emitLine({ type: 'msg', text: 'INFO: Homed' });
+    conn.emitLine({ type: 'error', code: 9 });
+    const kinds = s.log.slice(t0).map((e) => [e.kind, e.text]);
+    assert.deepEqual(kinds, [
+      ['sent', '$J=G91 G21 X1.000 F3000'],
+      ['ok', 'ok'],
+      ['alarm', 'ALARM:1'],
+      ['msg', 'INFO: Homed'],
+      ['error', 'error:9'],
+    ]);
+    assert.ok(s.log.every((e) => typeof e.time === 'number'));
+  } finally { s.close(); }
+});
+
+test('session log is capped at 100 entries', async () => {
+  const { s, conn } = await open();
+  try {
+    for (let i = 0; i < 150; i++) conn.emitLine({ type: 'msg', text: 'm' + i });
+    assert.equal(s.log.length, 100);
+    assert.equal(s.log.at(-1).text, 'm149');
+  } finally { s.close(); }
+});
+
+test('session log shows other replies ($$ output) as info', async () => {
+  const { s, conn } = await open();
+  try {
+    conn.emitLine({ type: 'other', text: '$100=80.000' });
+    assert.deepEqual([s.log.at(-1).kind, s.log.at(-1).text], ['info', '$100=80.000']);
+  } finally { s.close(); }
+});

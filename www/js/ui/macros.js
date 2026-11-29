@@ -2,7 +2,7 @@
 import { h, toast, askForm, askConfirm, askChoice, pressable } from './dom.js';
 import { parseMacroLines, needsConfirm } from '../macros/macros.js';
 import { newId, defaultMacros } from '../store.js';
-import { stateLabel, stateClass } from './jog.js';
+import { stateLabel, sessionTopBar } from './common.js';
 
 export function renderMacros(root, app) {
   const s = app.session;
@@ -11,8 +11,7 @@ export function renderMacros(root, app) {
   let runningId = null;
 
   const grid = h('div', { class: 'macro-grid' });
-  const pill = h('span', { class: 'pill' });
-  const banner = h('div', { class: 'banner' });
+  const top = sessionTopBar(app, 'Makrolar');
   const addDefaultsBtn = h('button', {
     class: 'btn wide',
     onclick: async () => {
@@ -27,13 +26,7 @@ export function renderMacros(root, app) {
   }, 'Hazır makroları ekle');
 
   root.append(
-    h('header', { class: 'bar' },
-      h('button', { class: 'icon-btn', 'aria-label': 'Makineler', onclick: () => app.back() }, '‹'),
-      h('div', { class: 'bar-title' },
-        h('div', { class: 'row-title' }, 'Makrolar · ' + s.machine.name),
-        h('div', { class: 'muted small' }, s.machine.lastIp)),
-      pill),
-    banner,
+    ...top.el,
     h('main', { class: 'scroll' },
       grid,
       h('p', { class: 'muted small center' }, 'Dokun: çalıştır · Basılı tut: düzenle, kopyala, sil'),
@@ -46,10 +39,15 @@ export function renderMacros(root, app) {
     return defaultMacros().filter((m) => !names.has(m.name));
   };
 
+  let lastSig = '';
   function draw() {
-    pill.textContent = stateLabel(s);
-    pill.className = 'pill ' + stateClass(s);
+    top.update();
     const locked = !s.allowed.macro;
+    addDefaultsBtn.hidden = missingDefaults().length === 0;
+    // Izgarayı yalnızca içerik değişince yeniden kur: aksi halde basılı tutma (uzun basış) yarıda kalır
+    const sig = JSON.stringify([macros(), runningId, locked]);
+    if (sig === lastSig) return;
+    lastSig = sig;
     grid.replaceChildren(
       ...macros().map((mc) => {
         const btn = h('button', { class: 'macro' + (needsConfirm(mc.gcode) ? ' torch' : '') + (locked ? ' locked' : '') + (runningId === mc.id ? ' running' : '') },
@@ -58,15 +56,12 @@ export function renderMacros(root, app) {
       }),
       h('button', { class: 'macro add', 'aria-label': 'Makro ekle', onclick: () => edit(null) }, '+'),
     );
-    addDefaultsBtn.hidden = missingDefaults().length === 0;
-    const msg = !s.live ? (s.connected ? 'Makine cevap vermiyor' : 'Bağlantı yok — yeniden bağlanıyor…') : '';
-    banner.textContent = msg;
-    banner.className = 'banner' + (msg ? ' show' : '');
   }
 
   async function run(mc) {
-    if (s.macroRunner.running) { toast('Başka bir makro çalışıyor'); return; }
-    if (!s.allowed.macro) { toast(s.live ? `Makine şu an ${stateLabel(s).toLowerCase()}; makro çalışmaz` : 'Makineye bağlı değil', 'err'); return; }
+    if (s.macroRunner.running) { app.fb.error(); toast('Başka bir makro çalışıyor'); return; }
+    if (!s.allowed.macro) { app.fb.error(); toast(s.live ? `Makine şu an ${stateLabel(s).toLowerCase()}; makro çalışmaz` : 'Makineye bağlı değil', 'err'); return; }
+    app.fb.press();
     const lines = parseMacroLines(mc.gcode);
     if (!lines.length) { toast('Makro boş'); return; }
     if (needsConfirm(mc.gcode) && !(await askConfirm('Dikkat: torç / iş mili', `"${mc.name}" M3/M4 içeriyor ve torcu ya da iş milini açar. Çalıştırılsın mı?`, 'Çalıştır', true))) return;

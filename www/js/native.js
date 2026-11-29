@@ -38,3 +38,9 @@ export async function installUpdate(url) {
   if (!Updater) throw new Error('Güncelleme yalnızca Android uygulamasında yapılır');
   await Updater.downloadAndInstall({ url });
 }
+
+// Kısa titreşim (Android titreşim motoru). Tarayıcıda varsa Vibration API, yoksa hiçbir şey.
+export function vibrate(ms) {
+  if (LocalNet?.vibrate) { LocalNet.vibrate({ ms }).catch?.(() => {}); return; }
+  try { globalThis.navigator?.vibrate?.(ms); } catch { /* yok */ }
+}

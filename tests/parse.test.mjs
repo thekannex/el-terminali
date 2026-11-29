@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseStatus, StatusTracker, parseEsp800, classifyLine } from '../www/js/fluidnc/parse.js';
+import { parseStatus, StatusTracker, parseEsp800, classifyLine, pinFlags } from '../www/js/fluidnc/parse.js';
 
 test('parseStatus Idle with WCO', () => {
   const s = parseStatus('<Idle|MPos:10.000,20.000,-3.100|FS:0,0|WCO:1.000,2.000,0.000>');
@@ -65,4 +65,17 @@ test('classifyLine', () => {
   assert.equal(st.type, 'status');
   assert.equal(st.status.state, 'Idle');
   assert.equal(classifyLine('Grbl 3.7 [FluidNC]').type, 'other');
+});
+
+test('parseStatus pins (Pn) and limits', () => {
+  const s = parseStatus('<Alarm|MPos:0.000,0.000,0.000|FS:0,0|Pn:XP>');
+  assert.equal(s.pins, 'XP');
+  assert.deepEqual(pinFlags(s.pins), { X: true, Y: false, Z: false, P: true });
+  assert.equal(parseStatus('<Idle|MPos:0,0,0|FS:0,0>').pins, '', 'Pn yoksa hiçbir pin tetikli değil');
+});
+
+test('tracker passes pins of the latest report', () => {
+  const t = new StatusTracker();
+  assert.equal(t.update(parseStatus('<Idle|MPos:0,0,0|FS:0,0|Pn:Z>')).pins, 'Z');
+  assert.equal(t.update(parseStatus('<Idle|MPos:0,0,0|FS:0,0>')).pins, '');
 });

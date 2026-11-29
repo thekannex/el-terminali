@@ -50,3 +50,17 @@ test('native.js updater in browser: no version, install throws', async () => {
   assert.equal(await native.getAppVersion(), null);
   await assert.rejects(native.installUpdate('https://x/a.apk'), /yalnızca Android/);
 });
+
+test('native.js vibrate via LocalNet plugin; no-op in browser', async () => {
+  const calls = [];
+  globalThis.Capacitor = { isNativePlatform: () => true, Plugins: { LocalNet: { vibrate: async (o) => calls.push(o) } } };
+  try {
+    const native = await import('../www/js/native.js?v=' + Date.now());
+    native.vibrate(18);
+    assert.deepEqual(calls, [{ ms: 18 }]);
+  } finally {
+    delete globalThis.Capacitor;
+  }
+  const web = await import('../www/js/native.js?w=' + Date.now());
+  assert.doesNotThrow(() => web.vibrate(18));
+});

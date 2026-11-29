@@ -11,6 +11,12 @@ export function stepJogCommand(axis, dir, step, feed) {
   return `$J=G91 G21 ${axis}${dist.toFixed(3)} F${Math.round(feed)}`;
 }
 
+// Jog hızı yüzdesi (%10–100) uygulanmış hız
+export function effectiveFeed(base, percent = 100) {
+  const p = Math.min(100, Math.max(10, Number(percent) || 100));
+  return Math.round((base * p) / 100);
+}
+
 // Bir artımın boyu: verilen hızda sliceSec saniyelik hareket (mm/dk → mm).
 export function incrementLength(feed, sliceSec = 0.15) {
   return Math.round((feed / 60) * sliceSec * 1000) / 1000;

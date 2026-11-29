@@ -3,14 +3,18 @@ import { h, toast, closeDialogs } from './ui/dom.js';
 import { createStore } from './store.js';
 import { Session } from './session.js';
 import { attachSafetyStops } from './safety.js';
-import { setKeepAwake, getAppVersion } from './native.js';
+import { setKeepAwake, getAppVersion, vibrate } from './native.js';
+import { Feedback, webAudioTones } from './feedback.js';
+import { ICON } from './ui/common.js';
+import { renderMdi } from './ui/mdi.js';
+import { renderSettings } from './ui/settings.js';
 import { UpdateChecker } from './update.js';
 import { httpGet } from './net/http.js';
 import { renderMachines } from './ui/machines.js';
 import { renderJog } from './ui/jog.js';
 import { renderMacros } from './ui/macros.js';
 
-const SCREENS = { machines: renderMachines, jog: renderJog, macros: renderMacros };
+const SCREENS = { machines: renderMachines, jog: renderJog, mdi: renderMdi, macros: renderMacros, settings: renderSettings };
 
 const app = {
   store: createStore(),
@@ -46,9 +50,37 @@ const app = {
       const d = e.detail;
       if (d.type === 'alarm') toast(`ALARM:${d.code}`, 'err');
     });
+    const sess = app.session;
+    sess.addEventListener('log', () => {
+      const k = sess.log.at(-1)?.kind;
+      if (k === 'error' || k === 'alarm') app.fb.error();
+    });
     app.session.open();
     app.go('jog');
   },
+};
+
+// Tuş geri bildirimi (titreşim + ses); Ayarlar'dan kapatılabilir
+app.fb = new Feedback({ vibrate, playTones: webAudioTones, getSettings: () => app.store.getSettings() });
+
+// DUR: basıldığı an durdurur; 1.5 s basılı tutulursa yumuşak sıfırlama da gönderir.
+app.bindStop = (el) => {
+  let timer = null;
+  el.addEventListener('pointerdown', () => {
+    app.session?.stopAll();
+    app.fb.stop();
+    el.classList.add('pressed');
+    timer = setTimeout(() => {
+      app.session?.softReset();
+      app.fb.error();
+      toast('Yumuşak sıfırlama gönderildi', 'err');
+    }, 1500);
+  });
+  const end = () => { clearTimeout(timer); el.classList.remove('pressed'); };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointerleave', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
 };
 
 app.updater = new UpdateChecker({ getVersion: () => getAppVersion(), fetchText: (url) => httpGet(url, 8000), store: app.store });
@@ -76,31 +108,15 @@ function render() {
   app.cleanup = SCREENS[name](screenEl, app);
   const inSession = name !== 'machines';
   tabsEl.hidden = !inSession;
-  stopEl.hidden = !inSession;
+  stopEl.hidden = !inSession || name === 'jog'; // jog sayfasının kendi büyük acil stopu var
   tabsEl.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.go === name));
   setKeepAwake(inSession);
 }
 
-tabsEl.append(
-  h('button', { dataset: { go: 'jog' }, onclick: () => app.go('jog', true) }, 'Jog'),
-  h('button', { dataset: { go: 'macros' }, onclick: () => app.go('macros', true) }, 'Makrolar'),
-);
+const TABS = [['jog', 'Jog', ICON.move], ['mdi', 'MDI', ICON.term], ['macros', 'Makrolar', ICON.layers], ['settings', 'Ayarlar', ICON.gear]];
+tabsEl.append(...TABS.map(([go, label, icon]) => h('button', { dataset: { go }, onclick: () => { app.fb.press(); app.go(go, true); } }, icon(), label)));
 
-// DUR: basıldığı an durdurur; 1.5 s basılı tutulursa yumuşak sıfırlama da gönderir.
-let resetTimer = null;
-stopEl.addEventListener('pointerdown', () => {
-  app.session?.stopAll();
-  stopEl.classList.add('pressed');
-  resetTimer = setTimeout(() => {
-    app.session?.softReset();
-    toast('Yumuşak sıfırlama gönderildi', 'err');
-  }, 1500);
-});
-const endStop = () => { clearTimeout(resetTimer); stopEl.classList.remove('pressed'); };
-stopEl.addEventListener('pointerup', endStop);
-stopEl.addEventListener('pointerleave', endStop);
-stopEl.addEventListener('pointercancel', endStop);
-stopEl.addEventListener('contextmenu', (e) => e.preventDefault());
+app.bindStop(stopEl);
 
 attachSafetyStops(document, window, () => app.session?.safetyStop());
 

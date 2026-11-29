@@ -21,6 +21,7 @@ test('machines save, list, remove with defaults', () => {
   assert.equal(m.jogFeedXY, 3000);
   assert.equal(m.jogFeedZ, 600);
   assert.equal(m.port, 80);
+  assert.equal(m.jogPercent, 100);
   assert.equal(s.listMachines().length, 1);
   s.saveMachine({ ...m, name: 'Plazma 2' });
   assert.equal(s.listMachines().length, 1);
@@ -44,9 +45,9 @@ test('new machine gets default macro; macros are per machine', () => {
 
 test('settings defaults and save', () => {
   const s = createStore(memStorage());
-  assert.deepEqual(s.getSettings(), { scanSubnet: '', scanPort: 80 });
-  s.saveSettings({ scanSubnet: '127.0.0', scanPort: 8080 });
-  assert.deepEqual(s.getSettings(), { scanSubnet: '127.0.0', scanPort: 8080 });
+  assert.deepEqual(s.getSettings(), { scanSubnet: '', scanPort: 80, sound: true, vibration: true });
+  s.saveSettings({ scanSubnet: '127.0.0', scanPort: 8080, sound: false });
+  assert.deepEqual(s.getSettings(), { scanSubnet: '127.0.0', scanPort: 8080, sound: false, vibration: true });
 });
 
 test('corrupt storage falls back to defaults', () => {

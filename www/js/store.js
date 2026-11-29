@@ -1,6 +1,6 @@
 // Telefonda kalıcı kayıt: makineler, makine başına makrolar, ayarlar.
 const PREFIX = 'elterm.';
-const DEFAULT_SETTINGS = { scanSubnet: '', scanPort: 80 };
+const DEFAULT_SETTINGS = { scanSubnet: '', scanPort: 80, sound: true, vibration: true };
 // Yeni makineye eklenen hazır makrolar. Torç/iş mili AÇAN makro bilerek yok.
 // Hepsi telefonda düzenlenebilir ya da silinebilir.
 const DEFAULT_MACRO_LIST = [
@@ -42,7 +42,7 @@ export function createStore(storage = globalThis.localStorage) {
     listMachines,
     saveMachine(m) {
       const list = listMachines();
-      const full = { port: 80, wsPort: null, jogFeedXY: 3000, jogFeedZ: 600, ...m, id: m.id ?? newId() };
+      const full = { port: 80, wsPort: null, jogFeedXY: 3000, jogFeedZ: 600, jogPercent: 100, ...m, id: m.id ?? newId() };
       const i = list.findIndex((x) => x.id === full.id);
       if (i >= 0) list[i] = full;
       else {
