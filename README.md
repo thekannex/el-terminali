@@ -34,9 +34,9 @@ Telefonu bilgisayara gerek kalmadan makinenin başında jog yapmak ve makro
 
 ## Güncelleme
 
-Uygulama açılınca, telefonun internet bağlantısı varsa günde en fazla bir kez
-GitHub'daki son sürüme bakar. İnternet yoksa sessizce geçer; uygulama yine
-internetsiz çalışır.
+Uygulama her açıldığında, telefonun internet bağlantısı varsa GitHub'daki son
+sürüme bakar. İnternet yoksa sessizce geçer; uygulama yine internetsiz çalışır.
+Kurulu sürüm makine listesinin altında yazar.
 
 - Yeni sürüm varsa makine listesinin üstünde **"Yeni sürüm … hazır — Güncelle"**
   şeridi çıkar. Dokununca APK indirilir ve Android'in kurulum ekranı açılır,
@@ -44,7 +44,6 @@ internetsiz çalışır.
   güncellenmesine izin vermez; bu bir dokunuş gereklidir.
 - İlk güncellemede Android bir kez **"Bu kaynaktan izin ver"** ayarını açar. Açıp
   geri dönün ve tekrar **Güncelle**'ye dokunun.
-- Elle denetlemek için: ⚙ → **Güncellemeyi denetle**.
 - Makineleriniz ve makrolarınız güncellemede korunur.
 
 ## İlk kullanım

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compareVersions, parseLatestRelease, shouldCheck, checkForUpdate, LATEST_URL } from '../www/js/update.js';
+import { compareVersions, parseLatestRelease, checkForUpdate, UpdateChecker, LATEST_URL } from '../www/js/update.js';
 
 test('compareVersions', () => {
   assert.equal(compareVersions('1.0.1', '1.0.0'), 1);
@@ -31,12 +31,43 @@ test('parseLatestRelease picks the apk asset', () => {
   assert.equal(parseLatestRelease({ message: 'API rate limit exceeded' }), null);
 });
 
-test('shouldCheck at most once a day', () => {
-  const day = 24 * 3600 * 1000;
-  assert.equal(shouldCheck(null, 1000), true);
-  assert.equal(shouldCheck(0, day - 1), false);
-  assert.equal(shouldCheck(0, day), true);
-  assert.equal(shouldCheck(5 * day, 1000), true, 'saat geri alınmışsa yine denetle');
+function memStore(init = {}) {
+  let s = { ...init };
+  return { getSettings: () => ({ ...s }), saveSettings: (v) => { s = { ...v }; }, get raw() { return s; } };
+}
+const REL = (v) => JSON.stringify({ tag_name: 'v' + v, body: '', assets: [{ name: `el-terminali-v${v}.apk`, browser_download_url: `https://g/${v}.apk`, size: 1 }] });
+
+test('UpdateChecker checks on every launch, once per run', async () => {
+  let fetches = 0;
+  const store = memStore({ lastUpdateCheck: Date.now() }); // eski günlük sınır artık engellemez
+  const c = new UpdateChecker({ getVersion: async () => '1.0.1', fetchText: async () => { fetches++; return REL('1.0.2'); }, store });
+  const r1 = await c.check();
+  assert.equal(fetches, 1, 'açılışta denetlendi');
+  assert.equal(r1.available, true);
+  assert.equal(c.update.version, '1.0.2');
+  assert.equal(store.raw.latestRelease.version, '1.0.2');
+  await c.check();
+  assert.equal(fetches, 1, 'aynı açılışta ikinci kez sorulmaz');
+  assert.equal(c.version, '1.0.1');
+});
+
+test('UpdateChecker offline falls back to remembered newer release', async () => {
+  const store = memStore({ latestRelease: { version: '1.0.2', apkUrl: 'https://g/1.0.2.apk' } });
+  const c = new UpdateChecker({ getVersion: async () => '1.0.1', fetchText: async () => null, store });
+  const r = await c.check();
+  assert.equal(r.ok, false);
+  assert.equal(c.update.version, '1.0.2');
+  const c2 = new UpdateChecker({ getVersion: async () => '1.0.2', fetchText: async () => null, store });
+  await c2.check();
+  assert.equal(c2.update, null, 'kurulu sürüm yeterince yeni');
+});
+
+test('UpdateChecker in browser (no version) does nothing', async () => {
+  let fetches = 0;
+  const c = new UpdateChecker({ getVersion: async () => null, fetchText: async () => { fetches++; return null; }, store: memStore() });
+  assert.deepEqual(await c.check(), { ok: false, available: false });
+  assert.equal(fetches, 0);
+  assert.equal(c.update, null);
 });
 
 test('checkForUpdate: newer release available', async () => {

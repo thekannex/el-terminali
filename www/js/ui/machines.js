@@ -1,5 +1,5 @@
 // Ekran 1: ağdaki makineler.
-import { h, toast, askForm, askConfirm, askChoice, pressable, closeDialogs } from './dom.js';
+import { h, toast, askForm, askConfirm, askChoice, pressable } from './dom.js';
 import { hostsInSubnet } from '../net/subnet.js';
 import { scanNetwork } from '../net/scan.js';
 import { httpGet } from '../net/http.js';
@@ -193,21 +193,9 @@ export function renderMachines(root, app) {
     }
   }
 
-  async function manualUpdateCheck() {
-    toast('Denetleniyor…');
-    const r = await app.checkUpdates(true);
-    if (!alive) return;
-    drawUpdate();
-    if (!app.version) toast('Güncelleme yalnızca Android uygulamasında denetlenir');
-    else if (!r.ok) toast('Denetlenemedi: telefonun internet bağlantısı var mı?', 'err');
-    else if (r.available) toast(`Yeni sürüm v${r.latest.version} var`, 'ok');
-    else toast(`Güncel (v${app.version})`, 'ok');
-  }
-
   async function openSettings() {
     const s = store.getSettings();
     const v = await askForm({
-      extra: h('button', { type: 'button', class: 'btn', onclick: () => { closeDialogs(); manualUpdateCheck(); } }, 'Güncellemeyi denetle'),
       title: 'Tarama ayarları',
       fields: [
         { name: 'scanSubnet', label: 'Taranacak ağ (boş = otomatik)', value: s.scanSubnet, placeholder: '192.168.1', inputmode: 'decimal' },
@@ -225,6 +213,6 @@ export function renderMachines(root, app) {
   draw();
   scan();
   drawUpdate();
-  app.checkUpdates(false).then(() => { if (alive) drawUpdate(); });
+  app.checkUpdates().then(() => { if (alive) drawUpdate(); });
   return () => { alive = false; };
 }

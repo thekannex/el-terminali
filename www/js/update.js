@@ -1,6 +1,5 @@
 // GitHub Releases üzerinden güncelleme denetimi (DOM'suz, test edilebilir).
 export const LATEST_URL = 'https://api.github.com/repos/thekannex/el-terminali/releases/latest';
-const DAY_MS = 24 * 3600 * 1000;
 
 function parts(v) {
   const m = String(v ?? '').trim().replace(/^v/i, '').match(/^\d+(\.\d+)*$/);
@@ -31,10 +30,30 @@ export function parseLatestRelease(json) {
   };
 }
 
-// Günde en fazla bir kez otomatik denetim
-export function shouldCheck(lastCheckMs, nowMs = Date.now(), intervalMs = DAY_MS) {
-  if (lastCheckMs == null || nowMs < lastCheckMs) return true;
-  return nowMs - lastCheckMs >= intervalMs;
+// Uygulama her açıldığında bir kez denetler (internet yoksa son bilinen sürümü hatırlar).
+export class UpdateChecker {
+  constructor({ getVersion, fetchText, store }) {
+    Object.assign(this, { getVersion, fetchText, store });
+    this.version = null;
+    this.update = null; // { version, apkUrl, notes } — kurulu sürümden yeniyse
+    this._run = null;
+  }
+
+  check() {
+    this._run ??= this._check();
+    return this._run;
+  }
+
+  async _check() {
+    this.version = await this.getVersion();
+    if (!this.version) return { ok: false, available: false };
+    const r = await checkForUpdate({ currentVersion: this.version, fetchText: this.fetchText });
+    const s = this.store.getSettings();
+    if (r.ok) this.store.saveSettings({ ...s, latestRelease: r.latest });
+    const known = (r.ok ? r.latest : s.latestRelease) ?? null;
+    this.update = known && compareVersions(known.version, this.version) > 0 ? known : null;
+    return r;
+  }
 }
 
 // → { ok, available, latest? }  ok=false: internet yok / cevap okunamadı

@@ -4,7 +4,7 @@ import { createStore } from './store.js';
 import { Session } from './session.js';
 import { attachSafetyStops } from './safety.js';
 import { setKeepAwake, getAppVersion } from './native.js';
-import { checkForUpdate, shouldCheck, compareVersions } from './update.js';
+import { UpdateChecker } from './update.js';
 import { httpGet } from './net/http.js';
 import { renderMachines } from './ui/machines.js';
 import { renderJog } from './ui/jog.js';
@@ -33,27 +33,11 @@ const app = {
     else app.go('machines', true);
   },
 
-  // Güncelleme: sürüm ve GitHub'dan okuma (tarayıcıda denemek için değiştirilebilir)
-  getVersion: () => getAppVersion(),
-  fetchText: (url) => httpGet(url, 8000),
-  version: null,
-  update: null, // { version, apkUrl, notes } — kurulu sürümden yeniyse
-
-  // force=false: günde en fazla bir kez. Dönüş: { ok, available, latest? }
-  async checkUpdates(force = false) {
-    app.version = app.version ?? (await app.getVersion());
-    if (!app.version) return { ok: false, available: false };
-    const s = app.store.getSettings();
-    const known = s.latestRelease && compareVersions(s.latestRelease.version, app.version) > 0 ? s.latestRelease : null;
-    if (!force && !shouldCheck(s.lastUpdateCheck ?? null)) {
-      app.update = known;
-      return { ok: true, available: !!known, latest: known };
-    }
-    const r = await checkForUpdate({ currentVersion: app.version, fetchText: app.fetchText });
-    if (r.ok) app.store.saveSettings({ ...app.store.getSettings(), lastUpdateCheck: Date.now(), latestRelease: r.latest });
-    app.update = r.ok ? (r.available ? r.latest : null) : known;
-    return r;
-  },
+  // Güncelleme: uygulama her açıldığında bir kez GitHub'a bakar
+  updater: null,
+  get version() { return app.updater.version; },
+  get update() { return app.updater.update; },
+  checkUpdates() { return app.updater.check(); },
 
   openMachine(machine) {
     app.session?.close();
@@ -66,6 +50,8 @@ const app = {
     app.go('jog');
   },
 };
+
+app.updater = new UpdateChecker({ getVersion: () => getAppVersion(), fetchText: (url) => httpGet(url, 8000), store: app.store });
 
 const screenEl = document.getElementById('screen');
 const tabsEl = document.getElementById('tabs');
