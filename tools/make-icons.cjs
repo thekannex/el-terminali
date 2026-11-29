@@ -1,10 +1,11 @@
 // ChatGPT'nin çizdiği uygulama simgesinden Android simge dosyalarını üretir.
-// Kullanım: node tools/make-icons.cjs docs/tasarim/el-terminali-uygulama-simgesi.png
+// Kullanım: node tools/make-icons.cjs docs/tasarim/el-terminali-simge-kumanda.png [ön yüz oranı, varsayılan 0.74]
 const fs = require('fs');
 const path = require('path');
 const { PNG } = require('pngjs');
 
 const src = PNG.sync.read(fs.readFileSync(process.argv[2]));
+const FG_SCALE = Number(process.argv[3] || 0.74); // uyarlanabilir simgede ana şeklin küçültme oranı
 const RES = path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'res');
 
 // Alan ortalamalı küçültme (keskin ve temiz)
@@ -40,6 +41,18 @@ function roundMask(img) {
   return img;
 }
 
+// Simgeyi, köşe rengiyle doldurulmuş daha büyük bir tuvalin ortasına küçültüp yerleştirir
+// (Android simgeyi yuvarlak keser; uzun şekillerin uçları kesilmesin diye)
+function inset(img, size, scale) {
+  const out = new PNG({ width: size, height: size });
+  const c = img.data;
+  for (let i = 0; i < out.data.length; i += 4) { out.data[i] = c[0]; out.data[i + 1] = c[1]; out.data[i + 2] = c[2]; out.data[i + 3] = 255; }
+  const inner = resize(img, Math.round(size * scale));
+  const off = Math.round((size - inner.width) / 2);
+  for (let y = 0; y < inner.height; y++) inner.data.copy(out.data, ((y + off) * size + off) * 4, y * inner.width * 4, (y + 1) * inner.width * 4);
+  return out;
+}
+
 const save = (rel, png) => {
   const f = path.join(RES, rel);
   fs.mkdirSync(path.dirname(f), { recursive: true });
@@ -48,10 +61,10 @@ const save = (rel, png) => {
 
 const DENS = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
 for (const [d, k] of Object.entries(DENS)) {
-  save(`mipmap-${d}/ic_launcher.png`, resize(src, Math.round(48 * k)));
-  save(`mipmap-${d}/ic_launcher_round.png`, roundMask(resize(src, Math.round(48 * k))));
-  // Uyarlanabilir simgenin ön yüzü: 108dp tuval, sistem kenarları maskeyle keser
-  save(`mipmap-${d}/ic_launcher_foreground.png`, resize(src, Math.round(108 * k)));
+  save(`mipmap-${d}/ic_launcher.png`, inset(src, Math.round(48 * k), 0.92));
+  save(`mipmap-${d}/ic_launcher_round.png`, roundMask(inset(src, Math.round(48 * k), 0.86)));
+  // Uyarlanabilir simgenin ön yüzü: 108dp tuval; görünen alan ortadaki ~72dp daire
+  save(`mipmap-${d}/ic_launcher_foreground.png`, inset(src, Math.round(108 * k), FG_SCALE));
 }
 // Açılış ekranı ortası
 save('drawable-nodpi/splash_icon.png', resize(src, 384));
