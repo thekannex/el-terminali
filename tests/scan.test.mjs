@@ -55,3 +55,21 @@ test('scanNetwork uses custom port and survives probe exceptions', async () => {
   const res = await scanNetwork(['127.0.0.2', '127.0.0.3'], { port: 8080, probe });
   assert.deepEqual(res.map((r) => [r.ip, r.port]), [['127.0.0.3', 8080]]);
 });
+
+test('subnetsToScan: Wi-Fi and hotspot subnets, skips cellular, VPN, public and duplicates', async () => {
+  const { subnetsToScan } = await import('../www/js/net/subnet.js');
+  const addrs = [
+    { ip: '10.94.37.12', prefix: 8, iface: 'rmnet_data2' },   // mobil veri (aynı 10/8 olsa da atlanır)
+    { ip: '10.229.199.1', prefix: 24, iface: 'swlan0' },      // telefonun hotspot'u
+    { ip: '192.168.1.40', prefix: 24, iface: 'wlan0' },       // bağlı Wi-Fi
+    { ip: '192.168.1.41', prefix: 24, iface: 'wlan1' },       // aynı ağ: tekrar etmez
+    { ip: '100.72.3.4', prefix: 10, iface: 'eth0' },          // operatör NAT'ı (özel ağ değil)
+    { ip: '8.8.8.8', prefix: 24, iface: 'eth1' },             // genel adres
+    { ip: '10.8.0.2', prefix: 24, iface: 'tun0' },            // VPN
+    { ip: '169.254.10.2', prefix: 16, iface: 'wlan2' },       // link-local
+    { ip: '192.168.42.129', prefix: 24, iface: 'rndis0' },    // USB tethering
+  ];
+  assert.deepEqual(subnetsToScan(addrs), ['192.168.1', '10.229.199', '192.168.42']);
+  assert.deepEqual(subnetsToScan([]), []);
+  assert.deepEqual(subnetsToScan(null), []);
+});

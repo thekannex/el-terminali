@@ -1,4 +1,5 @@
 // Android'e özgü işler (yerli LocalNet eklentisi). Tarayıcıda zararsız boş işlem.
+import { subnetsToScan } from './net/subnet.js';
 // Android köprüsü eklentileri Capacitor.Plugins.<Ad> olarak yayınlar; @capacitor/core
 // yüklenmediği için registerPlugin yoktur, doğrudan vekil kullanılır.
 const cap = globalThis.Capacitor;
@@ -43,4 +44,17 @@ export async function installUpdate(url) {
 export function vibrate(ms) {
   if (LocalNet?.vibrate) { LocalNet.vibrate({ ms }).catch?.(() => {}); return; }
   try { globalThis.navigator?.vibrate?.(ms); } catch { /* yok */ }
+}
+
+// Taranacak /24 ağlar: telefonun bütün ağ arayüzleri (bağlı Wi-Fi + kendi hotspot'u + USB).
+// Eski eklentide yalnızca etkin ağın adresi okunabilir. Tarayıcıda boş liste.
+export async function getScanSubnets() {
+  if (!LocalNet) return [];
+  try {
+    const r = await LocalNet.getLocalAddresses();
+    const subnets = subnetsToScan(r?.addresses);
+    if (subnets.length) return subnets;
+  } catch { /* eski sürüm ya da okunamadı: aşağıdaki yola düş */ }
+  const ip = await getLocalIp();
+  return ip ? [ip.split('.').slice(0, 3).join('.')] : [];
 }

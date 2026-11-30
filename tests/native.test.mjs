@@ -64,3 +64,26 @@ test('native.js vibrate via LocalNet plugin; no-op in browser', async () => {
   const web = await import('../www/js/native.js?w=' + Date.now());
   assert.doesNotThrow(() => web.vibrate(18));
 });
+
+test('native.js getScanSubnets: all interfaces (hotspot included), falls back to Wi-Fi IP', async () => {
+  globalThis.Capacitor = { isNativePlatform: () => true, Plugins: { LocalNet: {
+    getLocalAddresses: async () => ({ addresses: [
+      { ip: '10.40.1.5', prefix: 8, iface: 'rmnet_data1' },
+      { ip: '10.229.199.1', prefix: 24, iface: 'swlan0' },
+    ] }),
+  } } };
+  try {
+    const native = await import('../www/js/native.js?s=' + Date.now());
+    assert.deepEqual(await native.getScanSubnets(), ['10.229.199']);
+  } finally { delete globalThis.Capacitor; }
+  globalThis.Capacitor = { isNativePlatform: () => true, Plugins: { LocalNet: {
+    getLocalAddresses: async () => { throw new Error('eski sürüm'); },
+    getWifiInfo: async () => ({ ip: '192.168.1.40', prefix: 24 }),
+  } } };
+  try {
+    const native = await import('../www/js/native.js?f=' + Date.now());
+    assert.deepEqual(await native.getScanSubnets(), ['192.168.1']);
+  } finally { delete globalThis.Capacitor; }
+  const web = await import('../www/js/native.js?w2=' + Date.now());
+  assert.deepEqual(await web.getScanSubnets(), []);
+});

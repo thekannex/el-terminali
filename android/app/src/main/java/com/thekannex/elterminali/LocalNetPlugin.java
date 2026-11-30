@@ -16,11 +16,18 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import com.getcapacitor.JSArray;
+
 import java.net.Inet4Address;
+import java.net.InterfaceAddress;
+import java.net.NetworkInterface;
+import java.util.Collections;
 
 /**
  * Yerel ağ yardımcıları:
  *  - getWifiInfo: telefonun bağlı olduğu ağdaki IPv4 adresi ve önek uzunluğu (tarama için)
+ *  - getLocalAddresses: bütün açık ağ arayüzlerinin IPv4 adresleri (Wi-Fi, telefonun hotspot'u, USB...);
+ *    makine telefonun hotspot'una bağlıysa etkin ağ mobil veri olur, o yüzden hepsine bakılır
  *  - setKeepAwake: jog ekranı açıkken ekranın kapanmasını engeller
  */
 @CapacitorPlugin(name = "LocalNet")
@@ -46,6 +53,29 @@ public class LocalNetPlugin extends Plugin {
             call.reject("Wi-Fi bağlı değil");
         } catch (Exception e) {
             call.reject("Ağ bilgisi alınamadı: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void getLocalAddresses(PluginCall call) {
+        try {
+            JSArray list = new JSArray();
+            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                for (InterfaceAddress ia : ni.getInterfaceAddresses()) {
+                    if (!(ia.getAddress() instanceof Inet4Address)) continue;
+                    JSObject o = new JSObject();
+                    o.put("ip", ia.getAddress().getHostAddress());
+                    o.put("prefix", ia.getNetworkPrefixLength());
+                    o.put("iface", ni.getName());
+                    list.put(o);
+                }
+            }
+            JSObject ret = new JSObject();
+            ret.put("addresses", list);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Ağ arayüzleri okunamadı: " + e.getMessage());
         }
     }
 

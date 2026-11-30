@@ -5,7 +5,7 @@ import { scanNetwork } from '../net/scan.js';
 import { httpGet } from '../net/http.js';
 import { parseEsp800 } from '../fluidnc/parse.js';
 import { matchFound } from '../store.js';
-import { getLocalIp, installUpdate } from '../native.js';
+import { getScanSubnets, installUpdate } from '../native.js';
 import { ICON } from './common.js';
 
 export function renderMachines(root, app) {
@@ -89,20 +89,21 @@ export function renderMachines(root, app) {
   async function scan() {
     if (scanning) return;
     const settings = store.getSettings();
-    const base = settings.scanSubnet || (await getLocalIp());
-    if (!base) {
-      info = 'Telefonun ağ adresi bulunamadı. ⚙ Ayarlar\'dan taranacak ağı girin (ör. 192.168.1).';
+    // Elle girilmiş ağ yoksa telefonun bütün ağları: bağlı Wi-Fi ve telefonun kendi hotspot'u
+    const subnets = settings.scanSubnet ? [settings.scanSubnet] : await getScanSubnets();
+    if (!subnets.length) {
+      info = "Telefon bir Wi‑Fi ağına bağlı değil ve hotspot da kapalı. Wi‑Fi'a bağlanın ya da hotspot'u açın.";
       draw();
       return;
     }
     let hosts;
-    try { hosts = hostsInSubnet(base); } catch (e) { info = e.message; draw(); return; }
-    const prefix = hosts[0].replace(/\.1$/, '');
+    try { hosts = subnets.flatMap((s) => hostsInSubnet(s)); } catch (e) { info = e.message; draw(); return; }
+    const prefix = subnets.map((s) => s.split('.').slice(0, 3).join('.') + '.x').join(' ve ');
     scanning = true;
     found = [];
     probed = 0;
     total = hosts.length;
-    info = `${prefix}.x taranıyor…`;
+    info = `${prefix} taranıyor…`;
     draw();
     await scanNetwork(hosts, {
       port: Number(settings.scanPort) || 80,
@@ -115,13 +116,13 @@ export function renderMachines(root, app) {
       onFound: (f) => {
         if (!alive) return;
         found.push(f);
-        info = `${prefix}.x taranıyor… ${found.length} bulundu`;
+        info = `${prefix} taranıyor… ${found.length} bulundu`;
         draw();
       },
     });
     if (!alive) return;
     scanning = false;
-    info = found.length ? `${prefix}.x ağında ${found.length} FluidNC bulundu` : `${prefix}.x ağında FluidNC bulunamadı`;
+    info = found.length ? `${prefix} ağında ${found.length} FluidNC bulundu` : `${prefix} ağında FluidNC bulunamadı`;
     draw();
   }
 
